@@ -15,6 +15,8 @@ Orbit is a voice and text interface for AI coding agents in the Omarchy Shell. I
 - Cursor-aware eyes, interaction-driven expressions, blinking, and sleep animations
 - A persistent local OpenCode server for faster follow-up requests
 
+OpenCode sessions run in a private Orbit runtime workspace rather than the shell's working directory. File and command tools use OpenCode's native `ask` permission and cannot access paths outside that workspace; all other tools are denied unless explicitly listed. Orbit displays a desktop notification for each requested action, which must be allowed once or denied before OpenCode can continue.
+
 ## Install
 
 ```bash
@@ -50,7 +52,7 @@ omarchy plugin remove esh.orbit
 Stop the optional persistent OpenCode server and clear its runtime files:
 
 ```bash
-runtime_dir="${XDG_RUNTIME_DIR:-/tmp}/orbit-opencode-server"
+runtime_dir="${XDG_RUNTIME_DIR:-/tmp}/orbit-opencode-server-v2"
 if [ -s "$runtime_dir/server.pid" ]; then
   kill "$(cat "$runtime_dir/server.pid")" 2>/dev/null || true
 fi
@@ -60,4 +62,3 @@ rm -rf "$runtime_dir"
 ## License
 
 [MIT](LICENSE)
-
