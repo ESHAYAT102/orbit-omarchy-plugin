@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "esh.orbit",
   "name": "Orbit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Eshayat Al-Wasiu",
   "license": "MIT",
   "description": "A draggable voice assistant that listens, acts, and shows concise responses.",
