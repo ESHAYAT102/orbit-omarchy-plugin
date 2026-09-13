@@ -19,7 +19,6 @@ Item {
   property string agent: "opencode"
   property string model: ""
   property string thinkingLevel: ""
-  property bool fullPermissions: false
   property var modelOptions: [{ value: "", label: "Agent default", description: "Use the agent's configured default" }]
   property bool modelsLoading: false
   property string modelStatus: ""
@@ -153,7 +152,6 @@ Item {
       agent: root.agent,
       model: root.model,
       thinkingLevel: root.thinkingLevel,
-      fullPermissions: root.fullPermissions,
       blobSize: root.blobSize,
       blobVisible: root.blobVisible,
       positionPreset: root.positionPreset,
@@ -172,7 +170,6 @@ Item {
     root.model = String(next.model || "")
     var nextThinking = String(next.thinkingLevel || "")
     root.thinkingLevel = hasOption(root.thinkingOptions, nextThinking) ? nextThinking : ""
-    root.fullPermissions = next.fullPermissions === true
     root.blobSize = Math.max(88, Math.min(220, Math.round(Number(next.blobSize || 132))))
     root.blobVisible = next.blobVisible === undefined ? true : next.blobVisible === true
     var hasSavedPositions = next.positions && typeof next.positions === "object" && Object.keys(next.positions).length > 0
@@ -228,7 +225,6 @@ Item {
     }
     else if (key === "model" && hasOption(root.modelOptions, String(value))) root.model = String(value)
     else if (key === "thinkingLevel" && hasOption(root.thinkingOptions, String(value))) root.thinkingLevel = String(value)
-    else if (key === "fullPermissions") root.fullPermissions = value === true
     else if (key === "blobSize") root.blobSize = Math.max(88, Math.min(220, Math.round(Number(value))))
     else if (key === "blobVisible") root.blobVisible = value === true
     else return
@@ -698,8 +694,7 @@ Item {
   }
 
   function agentCommand(screenshotPath) {
-    return [root.agentRunner, root.agent, root.model, root.thinkingLevel, screenshotPath,
-      root.fullPermissions ? "full" : "normal"]
+    return [root.agentRunner, root.agent, root.model, root.thinkingLevel, screenshotPath]
   }
 
   function orbitPrompt(request) {
