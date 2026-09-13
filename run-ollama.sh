@@ -2,11 +2,11 @@
 set -uo pipefail
 
 model=${1-}
-prompt=${2-}
-screenshot=${3-}
+prompt=$(cat)
+screenshot=${2-}
 
 if [[ -z "$model" || -z "$prompt" ]]; then
-  printf 'Usage: run-ollama.sh <model> <prompt> [screenshot]\n' >&2
+  printf 'Usage: run-ollama.sh <model> [screenshot] < prompt\n' >&2
   exit 1
 fi
 

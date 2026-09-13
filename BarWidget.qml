@@ -266,6 +266,42 @@ Panel {
             onChanged: function(next) { root.setSetting("thinkingLevel", next) }
           }
 
+          Row {
+            width: parent.width
+            spacing: Style.space(10)
+
+            Column {
+              width: parent.width - permissionSwitch.width - parent.spacing
+              spacing: Style.space(2)
+
+              Text {
+                width: parent.width
+                text: "FULL PERMISSIONS"
+                color: root.foreground
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                font.bold: true
+              }
+
+              Text {
+                width: parent.width
+                text: "Allows the agent to act without approval or sandbox protection."
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                wrapMode: Text.WordWrap
+              }
+            }
+
+            ToggleSwitch {
+              id: permissionSwitch
+              anchors.verticalCenter: parent.verticalCenter
+              checked: root.blobService ? root.blobService.fullPermissions : false
+              foreground: root.foreground
+              onToggled: root.setSetting("fullPermissions", !permissionSwitch.checked)
+            }
+          }
+
           PanelSeparator { width: parent.width; foreground: root.foreground }
           PanelSectionHeader { text: "PERSONALITY"; foreground: root.foreground; fontFamily: root.fontFamily }
 

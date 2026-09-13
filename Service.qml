@@ -10,7 +10,7 @@ Item {
   readonly property string pluginId: "esh.orbit"
   readonly property string homeDir: Quickshell.env("HOME")
   readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
-  readonly property string opencodeRunner: homeDir + "/.config/omarchy/plugins/" + pluginId + "/run-opencode.sh"
+  readonly property string agentRunner: homeDir + "/.config/omarchy/plugins/" + pluginId + "/run-agent.sh"
   readonly property string transcriptPath: runtimeDir + "/esh-orbit-transcript.txt"
   readonly property string workDir: homeDir + "/Work"
   property var shell: null
@@ -19,6 +19,7 @@ Item {
   property string agent: "opencode"
   property string model: ""
   property string thinkingLevel: ""
+  property bool fullPermissions: false
   property var modelOptions: [{ value: "", label: "Agent default", description: "Use the agent's configured default" }]
   property bool modelsLoading: false
   property string modelStatus: ""
@@ -48,6 +49,7 @@ Item {
   property string transcriptionError: ""
   property string agentOutput: ""
   property string agentError: ""
+  property string pendingAgentPrompt: ""
   property string runningAgent: ""
   property int thinkingSeconds: 0
   property string agentSessionId: ""
@@ -151,6 +153,7 @@ Item {
       agent: root.agent,
       model: root.model,
       thinkingLevel: root.thinkingLevel,
+      fullPermissions: root.fullPermissions,
       blobSize: root.blobSize,
       blobVisible: root.blobVisible,
       positionPreset: root.positionPreset,
@@ -169,6 +172,7 @@ Item {
     root.model = String(next.model || "")
     var nextThinking = String(next.thinkingLevel || "")
     root.thinkingLevel = hasOption(root.thinkingOptions, nextThinking) ? nextThinking : ""
+    root.fullPermissions = next.fullPermissions === true
     root.blobSize = Math.max(88, Math.min(220, Math.round(Number(next.blobSize || 132))))
     root.blobVisible = next.blobVisible === undefined ? true : next.blobVisible === true
     var hasSavedPositions = next.positions && typeof next.positions === "object" && Object.keys(next.positions).length > 0
@@ -224,6 +228,7 @@ Item {
     }
     else if (key === "model" && hasOption(root.modelOptions, String(value))) root.model = String(value)
     else if (key === "thinkingLevel" && hasOption(root.thinkingOptions, String(value))) root.thinkingLevel = String(value)
+    else if (key === "fullPermissions") root.fullPermissions = value === true
     else if (key === "blobSize") root.blobSize = Math.max(88, Math.min(220, Math.round(Number(value))))
     else if (key === "blobVisible") root.blobVisible = value === true
     else return
@@ -692,24 +697,9 @@ Item {
     runAgent(transcript)
   }
 
-  function agentCommand(prompt, screenshotPath) {
-    var selected = root.model === "" ? [] : ["--model", root.model]
-    var thinking = root.thinkingLevel
-    var effort = thinking === "" ? [] : ["--effort", thinking]
-    var piThinking = thinking === "none" ? "off" : thinking
-    var hasScreenshot = screenshotPath !== ""
-    if (root.agent === "agy") return ["agy", "--dangerously-skip-permissions"].concat(hasScreenshot ? ["--add-dir", root.runtimeDir] : [], selected, effort, ["--print", prompt])
-    if (root.agent === "claude") return ["claude", "--dangerously-skip-permissions"].concat(hasScreenshot ? ["--add-dir", root.runtimeDir] : [], selected, effort, ["--print", "--output-format", "text", "--no-session-persistence", "--", prompt])
-    if (root.agent === "codex") return ["codex", "exec", "--dangerously-bypass-approvals-and-sandbox", "--ephemeral", "--color", "never", "--skip-git-repo-check"].concat(selected, thinking === "" ? [] : ["-c", "model_reasoning_effort=\"" + thinking + "\""], hasScreenshot ? ["--image", screenshotPath, "--", prompt] : [prompt])
-    if (root.agent === "copilot") return ["copilot", "--allow-all", "--silent", "--no-color"].concat(selected, effort, hasScreenshot ? ["--attachment", screenshotPath] : [], ["--prompt", prompt])
-    if (root.agent === "crush") return ["crush", "--yolo", "run"].concat(selected, [prompt])
-    if (root.agent === "grok") return ["grok", "--permission-mode", "bypassPermissions", "--output-format", "plain"].concat(selected, thinking === "" ? [] : ["--reasoning-effort", thinking], ["--single", prompt])
-    if (root.agent === "hermes") return ["hermes", "--yolo"].concat(selected, ["--oneshot", prompt])
-    if (root.agent === "omp") return ["omp", "--print", "--auto-approve", "--no-session"].concat(selected, thinking === "" ? [] : ["--thinking", piThinking], hasScreenshot ? ["@" + screenshotPath] : [], [prompt])
-    if (root.agent === "ollama") return [root.homeDir + "/.config/omarchy/plugins/" + root.pluginId + "/run-ollama.sh", root.model, prompt, screenshotPath]
-    if (root.agent === "ori") return ["ori", "omp"].concat(thinking === "" ? [] : ["--reasoning-effort", thinking], ["--print", "--auto-approve", "--no-session"], selected, hasScreenshot ? ["@" + screenshotPath] : [], [prompt])
-    if (root.agent === "pi") return ["pi", "--print", "--no-session"].concat(selected, thinking === "" ? [] : ["--thinking", piThinking], hasScreenshot ? ["@" + screenshotPath] : [], [prompt])
-    return [root.opencodeRunner, prompt, root.model, thinking, screenshotPath]
+  function agentCommand(screenshotPath) {
+    return [root.agentRunner, root.agent, root.model, root.thinkingLevel, screenshotPath,
+      root.fullPermissions ? "full" : "normal"]
   }
 
   function orbitPrompt(request) {
@@ -739,8 +729,8 @@ Item {
     if (screenshotPath !== "")
       prompt += "\n\nA screenshot captured immediately before this request is attached at "
         + screenshotPath + ". Inspect the image itself before answering; do not take another screenshot."
-    var command = agentCommand(prompt, screenshotPath)
-    agentProc.command = root.agent === "opencode" ? command : loginCommand(command)
+    root.pendingAgentPrompt = prompt
+    agentProc.command = loginCommand(agentCommand(screenshotPath))
     agentProc.running = true
   }
 
@@ -957,6 +947,11 @@ Item {
   Process {
     id: agentProc
     workingDirectory: root.workDir
+    stdinEnabled: true
+    onStarted: {
+      write(root.pendingAgentPrompt + "\u0000")
+      root.pendingAgentPrompt = ""
+    }
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.agentOutput = String(text || "")

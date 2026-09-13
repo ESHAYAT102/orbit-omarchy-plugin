@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-prompt=${1-}
-model=${2-}
-screenshot=${4-}
+prompt=$(cat)
+model=${1-}
+screenshot=${3-}
+permission_mode=${4-normal}
 runtime=${XDG_RUNTIME_DIR:-/tmp}
 state="$runtime/orbit-opencode-server-v2"
 legacy_state="$runtime/orbit-opencode-server"
@@ -122,11 +123,15 @@ handle_permissions() {
       permission_id=$(jq -r '.properties.id // empty' <<<"$event")
       title=$(jq -r '.properties.title // .properties.type // "OpenCode action"' <<<"$event")
       pattern=$(jq -r '.properties.pattern // empty | if type == "array" then join("\n") else . end' <<<"$event")
-      action=$(notify-send --app-name=Orbit --urgency=critical \
-        --action=allow='Allow once' --action=deny=Deny \
-        'Orbit requests permission' "$title${pattern:+$'\n'$pattern}" 2>/dev/null || true)
-      response=reject
-      [[ "$action" == allow ]] && response=once
+      if [[ "$permission_mode" == full ]]; then
+        response=always
+      else
+        action=$(notify-send --app-name=Orbit --urgency=critical \
+          --action=allow='Allow once' --action=deny=Deny \
+          'Orbit requests permission' "$title${pattern:+$'\n'$pattern}" 2>/dev/null || true)
+        response=reject
+        [[ "$action" == allow ]] && response=once
+      fi
       curl --silent --fail -X POST -H 'Content-Type: application/json' \
         -d "{\"response\":\"$response\"}" \
         "$(session_url "/permissions/$permission_id")" >/dev/null || true

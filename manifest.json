@@ -32,6 +32,7 @@
       "agent": "opencode",
       "model": "",
       "thinkingLevel": "",
+      "fullPermissions": false,
       "blobSize": 132,
       "blobVisible": true,
       "positionPreset": "bottom-left",
@@ -59,6 +60,12 @@
         "type": "string",
         "label": "Thinking level",
         "defaultValue": ""
+      },
+      {
+        "key": "fullPermissions",
+        "type": "boolean",
+        "label": "Full permissions",
+        "defaultValue": false
       },
       {
         "key": "blobSize",
