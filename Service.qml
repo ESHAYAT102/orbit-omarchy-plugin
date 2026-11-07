@@ -11,6 +11,7 @@ Item {
   readonly property string homeDir: Quickshell.env("HOME")
   readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
   readonly property string agentRunner: homeDir + "/.config/omarchy/plugins/" + pluginId + "/run-agent.sh"
+  readonly property string processLimiter: homeDir + "/.config/omarchy/plugins/" + pluginId + "/run-bounded.sh"
   readonly property string transcriptPath: runtimeDir + "/esh-orbit-transcript.txt"
   readonly property string workDir: homeDir + "/Work"
   property var shell: null
@@ -294,7 +295,7 @@ Item {
       return ["jq", "-r", ".models[] | [.slug, .display_name] | @tsv", root.homeDir + "/.codex/models_cache.json"]
     if (agentName === "crush") return ["crush", "models"]
     if (agentName === "grok") return ["grok", "models"]
-    if (agentName === "ollama") return ["bash", "-c", "curl -s http://localhost:11434/api/tags | jq '{models: [.models[] | {id: .name, name: .name}]}'"]
+    if (agentName === "ollama") return ["bash", "-c", "file=$(mktemp); trap 'rm -f -- \"$file\"' EXIT; curl -sS --fail --connect-timeout 2 --max-time 10 --max-filesize 1048576 http://localhost:11434/api/tags >\"$file\" || exit $?; jq '{models: [.models[] | {id: .name, name: .name}]}' \"$file\""]
     if (agentName === "omp") return ["omp", "models", "--json"]
     if (agentName === "opencode") return ["opencode", "models"]
     if (agentName === "ori") return ["ori", "omp", "models", "--json"]
@@ -323,7 +324,7 @@ Item {
     }
     root.modelsLoading = true
     root.modelStatus = "Finding available models..."
-    modelProc.command = loginCommand(command)
+    modelProc.command = boundedCommand(command, 1048576, 262144, 20)
     modelProc.running = true
   }
 
@@ -421,6 +422,12 @@ Item {
     return ["bash", "-lc", "exec \"$@\"", "bash"].concat(args)
   }
 
+  function boundedCommand(args, stdoutBytes, stderrBytes, deadlineSeconds) {
+    return loginCommand([
+      root.processLimiter, String(stdoutBytes), String(stderrBytes), String(deadlineSeconds)
+    ].concat(args))
+  }
+
   function cleanText(raw) {
     return String(raw || "")
       .replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "")
@@ -460,10 +467,10 @@ Item {
 
   function beginScreenCapture() {
     if (!root.capturingScreen || root.pendingScreenRequest === "") return
-    screenCaptureProc.command = loginCommand([
+    screenCaptureProc.command = boundedCommand([
       "env", "OMARCHY_SCREENSHOT_DIR=" + root.runtimeDir,
       "omarchy", "capture", "screenshot", "fullscreen", "save"
-    ])
+    ], 65536, 65536, 10)
     screenCaptureProc.running = true
     screenCaptureLimit.restart()
   }
@@ -605,11 +612,11 @@ Item {
     clearQuestion()
     root.buddyState = "listening"
     if (wasWaiting) persist()
-    recordProc.command = loginCommand([
+    recordProc.command = boundedCommand([
       "bash", "-c",
       "rm -f \"$1\"; exec voxtype record start --file=\"$1\"",
       "bash", root.transcriptPath
-    ])
+    ], 4096, 65536, 15)
     recordProc.running = true
     listeningLimit.restart()
   }
@@ -673,11 +680,11 @@ Item {
     if (root.cancelRequested || root.buddyState !== "transcribing") return
     root.transcriptionOutput = ""
     root.transcriptionError = ""
-    transcribeProc.command = loginCommand([
+    transcribeProc.command = boundedCommand([
       "bash", "-c",
       "voxtype record stop || exit $?; for ((i = 0; i < 600; i++)); do if [[ $(voxtype status) == idle ]]; then if [[ -f \"$1\" ]]; then cat \"$1\"; rm -f \"$1\"; fi; exit 0; fi; sleep 0.1; done; exit 124",
       "bash", root.transcriptPath
-    ])
+    ], 262144, 65536, 70)
     transcribeProc.running = true
   }
 
@@ -725,7 +732,7 @@ Item {
       prompt += "\n\nA screenshot captured immediately before this request is attached at "
         + screenshotPath + ". Inspect the image itself before answering; do not take another screenshot."
     root.pendingAgentPrompt = prompt
-    agentProc.command = loginCommand(agentCommand(screenshotPath))
+    agentProc.command = boundedCommand(agentCommand(screenshotPath), 1048576, 262144, 620)
     agentProc.running = true
   }
 
@@ -865,7 +872,7 @@ Item {
 
   Process {
     id: cursorProc
-    command: ["hyprctl", "cursorpos", "-j"]
+    command: root.boundedCommand(["hyprctl", "cursorpos", "-j"], 4096, 4096, 2)
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {

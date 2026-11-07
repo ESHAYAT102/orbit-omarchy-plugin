@@ -35,10 +35,16 @@ else
   }' > "$payload_file"
 fi
 
-if ! curl --silent --show-error --fail-with-body --max-time 600 \
-  http://localhost:11434/api/chat -d @"$payload_file" > "$response_file"; then
-  jq -r '.error // "Ollama did not respond before the request timed out."' "$response_file" >&2 2>/dev/null \
-    || printf 'Ollama did not respond before the request timed out.\n' >&2
+curl --silent --show-error --fail-with-body --connect-timeout 2 --max-time 600 \
+  --max-filesize 1048576 \
+  http://localhost:11434/api/chat -d @"$payload_file" > "$response_file"
+curl_status=$?
+if (( curl_status != 0 )); then
+  if (( curl_status == 63 )); then
+    printf 'Ollama response exceeded its output limit.\n' >&2
+  else
+    printf 'Ollama did not return a complete response.\n' >&2
+  fi
   exit 1
 fi
 

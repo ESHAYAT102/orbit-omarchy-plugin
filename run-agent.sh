@@ -22,7 +22,8 @@ case "$agent" in
     args=("${selected[@]}" "${effort[@]}")
     [[ -z "$screenshot" ]] || args+=(--add-dir "$runtime")
     jq -cn --arg prompt "$prompt" '{type:"user",message:{role:"user",content:[{type:"text",text:$prompt}]}}' |
-      agy "${args[@]}" --input-format stream-json --output-format stream-json |
+      "$plugin_dir/run-bounded.sh" 1048576 262144 600 \
+        agy "${args[@]}" --input-format stream-json --output-format stream-json |
       jq -r 'select(.type == "result") | .result // empty'
     ;;
   claude)
