@@ -20,7 +20,7 @@ OpenCode sessions run in a private Orbit runtime workspace rather than the shell
 ## Install
 
 ```bash
-omarchy plugin add https://gitlab.eshayat.com/eshayat/orbit-omarchy-plugin.git --enable
+omarchy plugin add https://get.eshayat.com/orbit-omarchy-plugin.git --enable
 ```
 
 Open the Orbit bar widget to choose an installed agent, model, size, and position.
