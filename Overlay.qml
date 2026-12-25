@@ -182,7 +182,7 @@ Item {
          function onPositionPresetChanged() { window.syncPosition() }
          function onBlobSizeChanged() { Qt.callLater(window.syncPosition) }
          function onBuddyStateChanged() {
-           if (root.service.buddyState !== "idle") window.closeTextEntry()
+           if (!root.service.canType) window.closeTextEntry()
          }
        }
 
@@ -320,10 +320,10 @@ Item {
 
            onPressed: function(mouse) {
              blobHost.handledOnPress = mouse.button === Qt.RightButton && root.service
-               && (root.service.buddyState === "thinking" || root.service.buddyState === "listening"
-                 || root.service.buddyState === "idle")
+               && (root.service.canType || root.service.buddyState === "thinking"
+                 || root.service.buddyState === "listening")
              if (blobHost.handledOnPress) {
-               if (root.service.buddyState === "idle") window.openTextEntry()
+               if (root.service.canType) window.openTextEntry()
                else root.service.cancelCurrent()
              }
              blobHost.pressedX = blobHost.x

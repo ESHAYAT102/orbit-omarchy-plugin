@@ -64,6 +64,7 @@ Item {
   property real cursorX: 0
   property real cursorY: 0
   property bool cursorKnown: false
+  readonly property bool canType: buddyState === "idle" || buddyState === "error"
 
   readonly property string buddyMessage: {
     if (buddyState === "waiting") return pendingQuestion
@@ -635,7 +636,7 @@ Item {
 
   function submitText(request) {
     var text = String(request || "").trim()
-    if (text === "" || root.buddyState !== "idle") return false
+    if (text === "" || !root.canType) return false
     root.cancelRequested = false
     root.lastError = ""
     root.lastHeard = text
