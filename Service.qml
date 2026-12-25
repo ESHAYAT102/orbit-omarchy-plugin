@@ -64,6 +64,7 @@ Item {
   property real cursorX: 0
   property real cursorY: 0
   property bool cursorKnown: false
+  readonly property bool canType: buddyState === "idle" || buddyState === "error"
 
   readonly property string buddyMessage: {
     if (buddyState === "waiting") return pendingQuestion
@@ -635,7 +636,7 @@ Item {
 
   function submitText(request) {
     var text = String(request || "").trim()
-    if (text === "" || root.buddyState !== "idle") return false
+    if (text === "" || !root.canType) return false
     root.cancelRequested = false
     root.lastError = ""
     root.lastHeard = text
@@ -645,6 +646,13 @@ Item {
     resetIdleTimer()
     runAgent(text)
     return true
+  }
+
+  // A stopped process can take seconds to exit. Its result must not reach a newer request.
+  function stopProcess(proc) {
+    if (!proc.running) return
+    proc.stopping = true
+    proc.running = false
   }
 
   function cancelCurrent() {
@@ -657,14 +665,14 @@ Item {
     screenCaptureDelay.stop()
     screenCaptureLimit.stop()
     if (recordProc.running) recordProc.running = false
-    if (transcribeProc.running) transcribeProc.running = false
+    stopProcess(transcribeProc)
     if (root.buddyState === "listening" || root.buddyState === "transcribing") {
       Util.execArgv(loginCommand([
         "bash", "-c", "voxtype record cancel; rm -f \"$1\"", "bash", root.transcriptPath
       ]))
     }
-    if (screenCaptureProc.running) screenCaptureProc.running = false
-    if (agentProc.running) agentProc.running = false
+    stopProcess(screenCaptureProc)
+    stopProcess(agentProc)
     root.buddyState = "idle"
     root.capturingScreen = false
     root.hideOverlayForCapture = false
@@ -767,6 +775,14 @@ Item {
     root.showReply()
   }
 
+  function failAgentStart() {
+    root.pendingAgentPrompt = ""
+    if (root.cancelRequested || root.buddyState !== "thinking") return
+    discardScreenshot()
+    root.lastError = "The agent couldn't start. Check that " + root.workDir + " exists, then try again."
+    root.buddyState = "error"
+  }
+
   function configureDictation() {
     Util.execArgv(["omarchy-voxtype-config"])
   }
@@ -812,7 +828,7 @@ Item {
       root.pendingScreenRequest = ""
       root.capturingScreen = false
       root.hideOverlayForCapture = false
-      if (screenCaptureProc.running) screenCaptureProc.running = false
+      root.stopProcess(screenCaptureProc)
       root.lastError = "Screen capture timed out."
       root.buddyState = "error"
     }
@@ -901,6 +917,7 @@ Item {
 
   Process {
     id: screenCaptureProc
+    property bool stopping: false
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.screenCaptureOutput = String(text || "")
@@ -910,6 +927,10 @@ Item {
       onStreamFinished: root.screenCaptureError = String(text || "")
     }
     onExited: function(exitCode) {
+      if (stopping) {
+        stopping = false
+        return
+      }
       screenCaptureFinishTimer.exitCode = exitCode
       screenCaptureFinishTimer.restart()
     }
@@ -932,6 +953,7 @@ Item {
 
   Process {
     id: transcribeProc
+    property bool stopping: false
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.transcriptionOutput = String(text || "")
@@ -941,6 +963,10 @@ Item {
       onStreamFinished: root.transcriptionError = String(text || "")
     }
     onExited: function(exitCode) {
+      if (stopping) {
+        stopping = false
+        return
+      }
       transcribeFinishTimer.exitCode = exitCode
       transcribeFinishTimer.restart()
     }
@@ -948,6 +974,8 @@ Item {
 
   Process {
     id: agentProc
+    property bool stopping: false
+    property bool exitSeen: false
     workingDirectory: root.workDir
     stdinEnabled: true
     onStarted: {
@@ -963,8 +991,24 @@ Item {
       onStreamFinished: root.agentError = String(text || "")
     }
     onExited: function(exitCode) {
+      exitSeen = true
+      if (stopping) {
+        stopping = false
+        return
+      }
       agentFinishTimer.exitCode = exitCode
       agentFinishTimer.restart()
+    }
+    onRunningChanged: {
+      if (running) return
+      if (exitSeen) {
+        exitSeen = false
+        return
+      }
+      // Quickshell does not emit exited when a process cannot start.
+      stopping = false
+      running = false
+      root.failAgentStart()
     }
   }
 

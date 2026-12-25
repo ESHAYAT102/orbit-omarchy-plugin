@@ -28,7 +28,7 @@ Open the Orbit bar widget to choose an installed agent, model, size, and positio
 ## Use
 
 - Left-click Orbit to start or stop recording.
-- Right-click Orbit while idle to type a prompt. Press `Enter` to send it or `Esc` to close the input.
+- Right-click Orbit while idle or after an error to type a prompt. Press `Enter` to send it or `Esc` to close the input.
 - Right-click while recording or thinking to cancel the active operation.
 - Drag Orbit to place it freely on the current screen.
 - Click a response bubble to dismiss it.
