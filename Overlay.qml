@@ -181,7 +181,7 @@ Item {
          function onPositionsChanged() { window.syncPosition() }
          function onPositionPresetChanged() { window.syncPosition() }
          function onBlobSizeChanged() { Qt.callLater(window.syncPosition) }
-         function onBuddyStateChanged() {
+         function onCanTypeChanged() {
            if (!root.service.canType) window.closeTextEntry()
          }
        }
